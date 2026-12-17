@@ -1,74 +1,28 @@
-document.documentElement.classList.add('js');
-
-(function () {
-  var toggle = document.getElementById('navToggle');
-  var menu = document.getElementById('menu');
-  var scrim = document.getElementById('scrim');
-
-  function setMenu(open) {
-    if (!toggle || !menu || !scrim) return;
-    menu.classList.toggle('open', open);
-    scrim.classList.toggle('show', open);
-    scrim.hidden = !open;
-    toggle.setAttribute('aria-expanded', String(open));
-    toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-  }
-
-  if (toggle && menu && scrim) {
-    toggle.addEventListener('click', function () { setMenu(!menu.classList.contains('open')); });
-    scrim.addEventListener('click', function () { setMenu(false); });
-    menu.addEventListener('click', function (event) {
-      if (event.target && event.target.tagName === 'A') setMenu(false);
-    });
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') setMenu(false);
-    });
-  }
-
-  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var revealItems = document.querySelectorAll('.reveal');
-  if (reduceMotion || !('IntersectionObserver' in window)) {
-    revealItems.forEach(function (el) { el.classList.add('in'); });
-  } else {
-    var observer = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('in');
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
-    revealItems.forEach(function (el) { observer.observe(el); });
-  }
-
-  var quoteForm = document.getElementById('quoteForm');
-  if (!quoteForm) return;
-
-  quoteForm.addEventListener('submit', function (event) {
-    event.preventDefault();
-
-    var name = document.getElementById('name').value.trim();
-    var phone = document.getElementById('phone').value.trim();
-    var email = document.getElementById('email').value.trim();
-    var message = document.getElementById('msg').value.trim();
-    var status = document.getElementById('formStatus');
-
-    if (!name || !message || (!phone && !email)) {
-      if (status) status.textContent = 'Please add your name, project details, and either a phone number or email.';
-      return;
-    }
-
-    var body = [
-      'Name: ' + name,
-      'Phone: ' + (phone || 'Not provided'),
-      'Email: ' + (email || 'Not provided'),
-      '',
-      'Project details:',
-      message
-    ].join('\r\n');
-
-    window.location.href = 'mailto:guzgardening@gmail.com?subject=' +
-      encodeURIComponent('Quote request from Guzgardening.com') +
-      '&body=' + encodeURIComponent(body);
-  });
-})();
+'use strict';
+const menu=document.querySelector('.menu'),nav=document.querySelector('#nav');
+if(menu&&nav){
+ const media=matchMedia('(max-width:850px)');
+ function toggle(open){nav.hidden=!open;menu.setAttribute('aria-expanded',String(open));}
+ function sync(){menu.hidden=!media.matches;toggle(!media.matches);}
+ sync();media.addEventListener('change',sync);
+ menu.addEventListener('click',()=>toggle(nav.hidden));
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&media.matches&&!nav.hidden){toggle(false);menu.focus();}});
+ nav.addEventListener('click',e=>{if(media.matches&&e.target.closest('a')){toggle(false);menu.focus();}});
+}
+const form=document.querySelector('#quote');
+if(form){
+ form.hidden=false;
+ const phone=form.elements.phone,email=form.elements.email,status=document.querySelector('#status'),copy=document.querySelector('#copy');
+ phone.setAttribute('aria-describedby','contact-hint');email.setAttribute('aria-describedby','contact-hint');
+ function clear(){phone.setCustomValidity('');}
+ phone.addEventListener('input',clear);email.addEventListener('input',clear);
+ function message(){
+   clear();
+   if(!phone.value.trim()&&!email.value.trim()){phone.setCustomValidity('Enter a phone number or email.');}
+   if(!form.reportValidity())return null;
+   const data=new FormData(form);
+   return ['Name: '+data.get('name'),'Phone: '+data.get('phone'),'Email: '+data.get('email'),'Town / ZIP: '+data.get('city'),'Service: '+data.get('service'),'','Project details:',data.get('details')].join('\n');
+ }
+ form.addEventListener('submit',e=>{e.preventDefault();const body=message();if(body===null)return;status.textContent='Your email app should open. Send the draft there, or call or text us if it does not open.';location.href='mailto:guzgardening@gmail.com?subject='+encodeURIComponent('Landscaping quote inquiry')+'&body='+encodeURIComponent(body);});
+ if(navigator.clipboard&&window.isSecureContext){copy.hidden=false;copy.addEventListener('click',async()=>{const body=message();if(body===null)return;try{await navigator.clipboard.writeText(body);status.textContent='Inquiry copied. Paste it into your email or text message.';}catch{status.textContent='Copy was unavailable. Use the email draft or call us.';}});}
+}
